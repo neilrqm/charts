@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 
 from dataclasses import dataclass
+import json
 import logging
 import os
+import re
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 
 from data import (
     cluster_groups,
@@ -27,6 +28,32 @@ try:
 except ValueError as e:
     logger.setLevel("INFO")
     logger.warning(f"Log level invalid, defaulting to 'INFO'.  Error: {str(e)}")
+
+
+def load_chart_colours(setting: str) -> dict[str, str]:
+    """Read an optional mapping of area names to six-digit hex colours."""
+    raw = os.environ.get(setting)
+    if not raw:
+        return {}
+    message = f"{setting} must be a JSON object mapping area names to #RRGGBB colours."
+    try:
+        colours = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(message) from exc
+    if not isinstance(colours, dict) or any(
+        not name.strip()
+        or not isinstance(colour, str)
+        or not re.fullmatch(r"#[0-9a-fA-F]{6}", colour)
+        for name, colour in colours.items()
+    ):
+        raise ValueError(message)
+    return colours
+
+
+chart_colours = {
+    StatsScope.CLUSTER: load_chart_colours("CLUSTER_COLOURS"),
+    StatsScope.NEIGHBOURHOOD: load_chart_colours("NBHD_COLOURS"),
+}
 
 app = FastAPI(
     title="Stats API",
@@ -108,7 +135,8 @@ async def request_stats(request: StatsRequest) -> StatsResponse:
             # ignore areas that weren't requested
             continue
         if name not in results:
-            colours = get_colour_from_name(name)
+            colour = chart_colours[request.scope].get(name)
+            colours = (colour, colour) if colour else get_colour_from_name(name)
             dataset = Dataset(
                 label=name,
                 data=[],

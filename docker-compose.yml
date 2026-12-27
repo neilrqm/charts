@@ -17,5 +17,7 @@ services:
             - NBHD_SHEET_ID=${NBHD_SHEET_ID}
             - NBHD_SOURCE_TAB=${NBHD_SOURCE_TAB}
             - CLUSTER_SHEET_ID=${CLUSTER_SHEET_ID}
+            - CLUSTER_COLOURS=${CLUSTER_COLOURS:-}
+            - NBHD_COLOURS=${NBHD_COLOURS:-}
             - LOG_LEVEL=${LOG_LEVEL}
         restart: unless-stopped
